@@ -1,6 +1,7 @@
 package com.xpanmode.camera
 
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraExtensionCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.Build
 import java.util.Locale
@@ -17,23 +18,26 @@ data class LensInfo(
     val minFocusDistance: Float?,
     val hardwareLevel: String,
     val capabilities: List<String>,
-    val physical: Boolean
+    val physical: Boolean,
+    val supportedExtensions: List<Int> = emptyList(),
+    val extensionSummary: String = "Không hỗ trợ"
 )
 
 /** Reads every camera ID exposed by the Android camera HAL, then expands logical cameras
- * into their physical camera IDs where the device/OS exposes them. */
+ * into their physical camera IDs and inspects Camera2 Extension support on API 31+. */
 object LensInfoReader {
     fun read(manager: CameraManager): List<LensInfo> {
         val out = linkedMapOf<String, LensInfo>()
         for (id in manager.cameraIdList) {
             try {
                 val c = manager.getCameraCharacteristics(id)
-                add(out, id, id, c, false)
+                val (exts, extSummary) = readExtensions(manager, id)
+                add(out, id, id, c, false, exts, extSummary)
                 if (Build.VERSION.SDK_INT >= 28) {
                     c.physicalCameraIds.forEach { physicalId ->
                         try {
                             val pc = manager.getCameraCharacteristics(physicalId)
-                            add(out, physicalId, id, pc, true)
+                            add(out, physicalId, id, pc, true, exts, extSummary)
                         } catch (_: Exception) { }
                     }
                 }
@@ -42,8 +46,39 @@ object LensInfoReader {
         return out.values.sortedWith(compareBy<LensInfo> { it.facing }.thenBy { it.focalLengths.minOrNull() ?: 0f })
     }
 
-    private fun add(out: MutableMap<String, LensInfo>, id: String, logicalId: String,
-                    c: CameraCharacteristics, physical: Boolean) {
+    private fun readExtensions(manager: CameraManager, logicalId: String): Pair<List<Int>, String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return emptyList<Int>() to "Yêu cầu Android 12+"
+        }
+        return try {
+            val extChars = manager.getCameraExtensionCharacteristics(logicalId)
+            val supported = extChars.supportedExtensions.toList()
+            val names = supported.mapNotNull { ext ->
+                when (ext) {
+                    CameraExtensionCharacteristics.EXTENSION_AUTOMATIC -> "Auto"
+                    CameraExtensionCharacteristics.EXTENSION_HDR -> "HDR"
+                    CameraExtensionCharacteristics.EXTENSION_NIGHT -> "Night"
+                    CameraExtensionCharacteristics.EXTENSION_BOKEH -> "Bokeh"
+                    CameraExtensionCharacteristics.EXTENSION_FACE_RETOUCH -> "FaceRetouch"
+                    else -> "Ext($ext)"
+                }
+            }
+            val summary = if (names.isEmpty()) "Không hỗ trợ" else names.joinToString(", ")
+            supported to summary
+        } catch (_: Exception) {
+            emptyList<Int>() to "Không hỗ trợ"
+        }
+    }
+
+    private fun add(
+        out: MutableMap<String, LensInfo>,
+        id: String,
+        logicalId: String,
+        c: CameraCharacteristics,
+        physical: Boolean,
+        supportedExtensions: List<Int>,
+        extensionSummary: String
+    ) {
         val facing = c.get(CameraCharacteristics.LENS_FACING) ?: -1
         val focal = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.toList().orEmpty()
         val apertures = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)?.toList().orEmpty()
@@ -81,8 +116,23 @@ object LensInfoReader {
                 "$type · ${f.format1()} mm"
             }
         }
-        out[id] = LensInfo(id, logicalId, lens, facing, focal, apertures, pixels, active,
-            focus, level, caps, physical)
+        out[id] = LensInfo(
+            id = id,
+            logicalId = logicalId,
+            label = lens,
+            facing = facing,
+            focalLengths = focal,
+            aperture = apertures,
+            pixelArray = pixels,
+            activeArray = active,
+            minFocusDistance = focus,
+            hardwareLevel = level,
+            capabilities = caps,
+            physical = physical,
+            supportedExtensions = supportedExtensions,
+            extensionSummary = if (physical) "$extensionSummary (qua Logical $logicalId)" else extensionSummary
+        )
     }
+
     private fun Float.format1() = String.format(Locale.US, "%.1f", this)
 }
