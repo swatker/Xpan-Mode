@@ -93,7 +93,7 @@ object LensInfoReader {
             CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_EXTERNAL -> "EXTERNAL"
             else -> "UNKNOWN"
         }
-        val caps = c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)?.mapNotNull {
+        val caps: List<String> = c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)?.toList()?.mapNotNull {
             when (it) {
                 CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW -> "RAW"
                 CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR -> "MANUAL_SENSOR"

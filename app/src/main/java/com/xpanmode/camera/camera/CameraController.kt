@@ -22,7 +22,7 @@ import android.os.Looper
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
-import androidx.annotation.RequiresApi
+import android.annotation.TargetApi
 import com.xpanmode.camera.LensInfo
 import com.xpanmode.camera.model.AiEnhanceLevel
 import com.xpanmode.camera.model.CapturePipelineMode
@@ -199,7 +199,7 @@ class CameraController(
         createStandardSession(device, lens, aiLevel)
     }
 
-    @RequiresApi(Build.VERSION_CODES.S)
+    @TargetApi(Build.VERSION_CODES.S)
     private fun pickPreferredExtension(supported: List<Int>): Int? {
         val priority = listOf(
             CameraExtensionCharacteristics.EXTENSION_AUTOMATIC,
@@ -209,7 +209,7 @@ class CameraController(
         return priority.firstOrNull { it in supported }
     }
 
-    @RequiresApi(Build.VERSION_CODES.S)
+    @TargetApi(Build.VERSION_CODES.S)
     private fun tryCreateExtensionSession(
         device: CameraDevice,
         lens: LensInfo,
@@ -357,7 +357,7 @@ class CameraController(
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.S)
+    @TargetApi(Build.VERSION_CODES.S)
     private fun captureWithExtension(
         device: CameraDevice,
         session: CameraExtensionSession,
