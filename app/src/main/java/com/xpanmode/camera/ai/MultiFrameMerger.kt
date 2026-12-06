@@ -11,6 +11,7 @@ object MultiFrameMerger {
     fun selectReferenceIndex(frames: List<IntArray>, width: Int, height: Int): Int {
         if (frames.size <= 1 || width < 4 || height < 4) return 0
         var bestIndex = 0
+        var firstScore = 0L
         var bestScore = -1L
         val step = 4
         for (idx in frames.indices) {
@@ -32,12 +33,14 @@ object MultiFrameMerger {
                 }
                 y += step
             }
+            if (idx == 0) firstScore = score
             if (score > bestScore) {
                 bestScore = score
                 bestIndex = idx
             }
         }
-        return bestIndex
+        // Keep frame 0 as temporal anchor unless another frame is meaningfully sharper (> 15%)
+        return if (bestIndex != 0 && firstScore > 0 && bestScore < (firstScore * 1.15).toLong()) 0 else bestIndex
     }
 
     fun mergeArgbPixels(
@@ -53,7 +56,8 @@ object MultiFrameMerger {
         val refIdx = selectReferenceIndex(frames, width, height)
         val ref = frames[refIdx]
         val output = IntArray(pixelCount)
-        val thresholdSpan = (ghostThreshold * 1.35f).coerceAtLeast(1f)
+        val flatLimit = ghostThreshold * 0.7f
+        val transitionSpan = (ghostThreshold - flatLimit).coerceAtLeast(1f)
 
         for (i in 0 until pixelCount) {
             val refPx = ref[i]
@@ -74,10 +78,15 @@ object MultiFrameMerger {
                 val g = (px ushr 8) and 0xFF
                 val b = px and 0xFF
                 val lumaVal = (r * 54 + g * 183 + b * 19) ushr 8
-                val diff = abs(lumaVal - refLuma)
+                val lumaDiff = abs(lumaVal - refLuma)
+                val maxChanDiff = maxOf(abs(r - refR), abs(g - refG), abs(b - refB))
+                val diff = maxOf(lumaDiff, maxChanDiff)
                 if (diff <= ghostThreshold) {
-                    val linear = (1f - diff / thresholdSpan).coerceIn(0f, 1f)
-                    val w = linear * linear
+                    val w = if (diff <= flatLimit) {
+                        1f
+                    } else {
+                        ((ghostThreshold - diff) / transitionSpan).coerceIn(0f, 1f)
+                    }
                     if (w > 0f) {
                         sumR += r * w
                         sumG += g * w

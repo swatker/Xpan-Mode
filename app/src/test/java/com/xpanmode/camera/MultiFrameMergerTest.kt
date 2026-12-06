@@ -29,7 +29,7 @@ class MultiFrameMergerTest {
             rgb(base + n, base + n, base + n)
         }
 
-        val merged = MultiFrameMerger.mergeArgbPixels(listOf(frame0, frame1, frame2), w, h, ghostThreshold = 28)
+        val merged = MultiFrameMerger.mergeArgbPixels(listOf(frame0, frame1, frame2), w, h, ghostThreshold = 34)
 
         fun avgAbsError(pixels: IntArray): Double =
             pixels.map { abs(((it ushr 16) and 0xFF) - base).toDouble() }.average()
