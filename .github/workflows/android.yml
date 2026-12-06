@@ -12,6 +12,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: android-actions/setup-android@v3
       - name: Install Android SDK 35
         run: |
           yes | sdkmanager --licenses > /dev/null || true
